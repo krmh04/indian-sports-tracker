@@ -13,7 +13,7 @@ import { INITIAL_ENTITIES, INITIAL_EVENTS, INITIAL_FEEDS, DEFAULT_SPORTS } from 
 
 // Context & Utils
 import { ThemeContext, useThemeStyles } from './context/ThemeContext';
-import { calculateAverageRating } from './utils/helpers'; // Needed for internal logic if any? Not really, mostly pushed to components.
+import { calculateAverageRating } from './utils/helpers';
 
 // UI Components
 import { Button } from './components/ui/Button';
@@ -50,14 +50,8 @@ export default function App() {
     const [isShareModalOpen, setIsShareModalOpen] = useState(false);
     const [tempShareId, setTempShareId] = useState('');
 
-    // RSS Items State (lifted or kept? I pushed fetching to News component, so I don't need items state here unless I want to cache it across tab switches. 
-    // Original cached it. But I moved fetching to News.jsx PROP. 
-    // Wait, I designed News.jsx to take `feedItems` as prop! So I MUST keep state here or in a wrapper.)
-    // Checking News.jsx implementation plan...
-    // "News.jsx (`renderNews`)" -> I moved the state `feedItems`, `isLoadingFeeds` to props in my mental model, 
-    // BUT in the actual implementation of News.jsx I expected `feedItems` passed in.
-    // So I need to keep feed fetching logic here OR wrap News.jsx.
-    // I'll keep it here to match the "single file split" philosophy without changing behavior too much.
+    // RSS Items State
+    // Feed fetching logic is kept here to maintain a centralized data source.
     const [feedItems, setFeedItems] = useState([]);
     const [isLoadingFeeds, setIsLoadingFeeds] = useState(false);
 

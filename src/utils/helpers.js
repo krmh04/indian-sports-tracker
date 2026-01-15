@@ -75,16 +75,8 @@ export const getVenueStats = (eventsList) => {
 };
 
 export const getMilestones = (events, entityId) => {
-    // Note: Icons need to be handled where this is called, or passed in as mapping independently if we want utils to be pure js
-    // For now I will return just types/keys or I need to import lucide icons here?
-    // The original code returned component references. Let's return objects relative to the logic, and we can inject icons in the view.
-    // However, to keep it simple and adhering to the request, i will NOT import UI components here to keep utils clean if possible.
-    // But verify: The original returned { label, icon: IconComponent }. 
-    // I will return { label, iconName: 'Flag' } etc and handle mapping in the component.
-    
-    // Changing approach: I will rely on the component using this to attach icons, 
-    // OR I will just copy the logic to the component if it's too coupled.
-    // Let's keep the logic here but return "types".
+    // Return milestone objects with icon names.
+    // The view component is responsible for mapping these names to actual Icon components.
     
     const entEvents = events.filter(e => e.entityId === Number(entityId));
     const record = getRecord(entEvents);

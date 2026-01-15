@@ -11,9 +11,7 @@ export const Calendar = ({
     events, entities, uniqueSports,
     onDeleteEvent,
     onUpdateEvent,
-    // Bulk actions handling could be passed here or handled partially here
-    // I will move Bulk Logic to here for simplicity if it doesn't affect other views heavily.
-    // The user deletes events (affects 'events' state in App). So props needed: onBulkDelete, onBulkPriority.
+    // Required props for Bulk Actions
     onBulkDelete, onBulkPriority,
     reminderIds = [], onToggleReminder = () => { },
     onAddEvent, onBulkAddEvents

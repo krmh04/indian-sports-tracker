@@ -45,11 +45,7 @@ export const useReminders = (events) => {
                 // Diff in minutes
                 const diffValues = (eventDate - now) / 60000;
 
-                // Trigger if it's between 14 and 15 minutes away (to avoid double firing, we rely on the interval being > 1 min or storing 'notified' state)
-                // A simpler way: store "notified_events" in session/local storage to prevent duplicate alerts.
-                
-                // Let's use a simpler "upcoming" check with a "notified" flag if we wanted to be robust, 
-                // but for V1, let's just check if it's strictly within the 15-16 min window.
+                // Trigger notification if event is strictly within the 15-16 minute window appropriately.
                 
                 if (diffValues > 14 && diffValues <= 15) {
                     new Notification(`Upcoming Match: ${event.name}`, {

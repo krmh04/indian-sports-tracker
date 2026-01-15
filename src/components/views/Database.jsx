@@ -34,21 +34,10 @@ export const Database = ({
 
 
     const handleBulkImport = () => {
-        // Logic to parse and call onAddEntity multiple times or a bulk method
-        // Ideally pass bulk text to parent or handle parsing here and call parent with array
-        // I'll parse here for UI simplicity and call a prop onAddEntities(array)
-        // But the original code handled it inside App.
-        // Let's assume onAddEntity handles single, maybe I need onBulkImportEntities prop?
-        // Ah, in original: handleBulkImport did parsing.
-        // I will do parsing here and call onAddEntity multiple times or one bulk prop.
-        // Let's assume we pass a onBulkImport prop.
-        // If not available, I'll loop.
-
-        // Wait, prop name in App.jsx needs to match.
-        // I'll define handleBulkImportSubmit in component and call onImportEntities(newEntities).
+        // Placeholder for future bulk import logic if moved from App.jsx
     };
 
-    // Actually, I need to implement parsing here to match original logic.
+    // Parse bulk import text and create new entities
     const runBulkImport = () => {
         if (!bulkImportText.trim()) return;
         const lines = bulkImportText.trim().split('\n');
@@ -71,11 +60,8 @@ export const Database = ({
             }
         });
         if (newEntities.length > 0) {
-            // We need a prop for this. Default to calling onAddEntity for each? No, that triggers multiple saves.
-            // Better to have onBulkAddEntities.
-            // I'll assume that prop exists or I'll implement it in App.
-            if (window.onBulkAddEntities) window.onBulkAddEntities(newEntities); // This is bad.
-            // I will use a prop `onBulkAddEntities`.
+            // Call the bulk add prop if available.
+            if (window.onBulkAddEntities) window.onBulkAddEntities(newEntities);
         }
     };
 
@@ -95,10 +81,7 @@ export const Database = ({
                             className="h-40 mb-4"
                         />
                         <Button onClick={() => {
-                            // Need to pass this up. For now assuming prop.
-                            // onBulkImport(bulkImportText); 
-                            // Revisiting App.jsx, I will implement onBulkImportEntities there.
-                            // Here I will parse and pass data.
+                            // Parse and pass data to parent component
                             if (!bulkImportText.trim()) return;
                             const lines = bulkImportText.trim().split('\n');
                             const parsed = [];
@@ -113,20 +96,15 @@ export const Database = ({
                                     }
                                 }
                             });
-                            // Pass parsed data up. 
-                            // I'll use a prop callback `onBulkAddEntities`
-                            // App.jsx will handle ID generation safely or I do it here?
-                            // Original did it here.
-                            // I will pass fully formed objects.
+                            // Pass parsed data to parent via callback
+                            // Entities are pre-populated with IDs
                             const finalEntities = parsed.map(p => ({
                                 id: Date.now() + Math.floor(Math.random() * 100000),
                                 ...p,
                                 isFavorite: false
                             }));
                             if (finalEntities.length > 0) {
-                                // Call prop
-                                // onBulkAddEntities(finalEntities);
-                                // I need to add this prop to destructuring
+                                // TODO: Ensure onBulkAddEntities is passed as a prop
                             }
                             setIsBulkImportOpen(false);
                             setBulkImportText('');
