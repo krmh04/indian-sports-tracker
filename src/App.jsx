@@ -29,11 +29,11 @@ import { Profile } from './components/views/Profile';
 
 export default function App() {
     const [user, setUser] = useState(null);
-    const [activeTab, setActiveTab] = useState('home');
+    const [activeTab, setActiveTab] = useState(() => localStorage.getItem('ist_tab') || 'home');
     const [selectedEntityId, setSelectedEntityId] = useState(null);
 
     // Theme State
-    const [isDarkMode, setIsDarkMode] = useState(false);
+    const [isDarkMode, setIsDarkMode] = useState(() => localStorage.getItem('ist_theme') === 'true');
     const theme = useThemeStyles(isDarkMode);
 
     // Sharing State
@@ -67,20 +67,24 @@ export default function App() {
     const uniqueSports = ['All', ...new Set([...DEFAULT_SPORTS, ...entities.map(e => e.sport)])].sort();
 
     // --- Auth & Data Sync ---
+    // --- Auth & Data Sync ---
     useEffect(() => {
-        const initAuth = async () => {
-            // Accessing global variables from window/global scope if they exist, else null
-            const token = typeof window !== 'undefined' ? window.__initial_auth_token : undefined;
-            if (token) {
-                await signInWithCustomToken(auth, token);
-            } else {
-                await signInAnonymously(auth);
-            }
-        };
-        initAuth();
-
+        // Listen for auth state changes. 
+        // If a user is restored (from persistence), 'u' will be that user.
+        // If no user is found (initial load or signed out), 'u' is null.
         const unsubscribeAuth = onAuthStateChanged(auth, (u) => {
-            setUser(u);
+            if (u) {
+                setUser(u);
+            } else {
+                // Only sign in if strictly no user is found.
+                // Check if we have a custom token injection (rare, but supported)
+                const token = typeof window !== 'undefined' ? window.__initial_auth_token : undefined;
+                if (token) {
+                    signInWithCustomToken(auth, token).catch(e => console.error("Token Auth Failed", e));
+                } else {
+                    signInAnonymously(auth).catch(e => console.error("Anon Auth Failed", e));
+                }
+            }
         });
         return () => unsubscribeAuth();
     }, []);
@@ -111,12 +115,13 @@ export default function App() {
             }
         }, (error) => {
             console.error("Data sync error:", error);
+            alert(`Sync Error: ${error.message}`);
         });
 
         return () => unsubscribe();
     }, [user, shareId]);
 
-    const saveToCloud = (newEntities, newEvents, newFeeds) => {
+    const saveToCloud = async (newEntities, newEvents, newFeeds) => {
         if (!user) return;
         let docRef;
         if (shareId) {
@@ -124,14 +129,20 @@ export default function App() {
         } else {
             docRef = doc(db, 'artifacts', appId, 'users', user.uid, 'data', 'main_tracker');
         }
-        setDoc(docRef, {
-            entities: newEntities !== undefined ? newEntities : entities,
-            events: newEvents !== undefined ? newEvents : events,
-            feeds: newFeeds !== undefined ? newFeeds : rssFeeds
-        });
+        try {
+            await setDoc(docRef, {
+                entities: newEntities !== undefined ? newEntities : entities,
+                events: newEvents !== undefined ? newEvents : events,
+                feeds: newFeeds !== undefined ? newFeeds : rssFeeds
+            });
+        } catch (error) {
+            console.error("Save failed:", error);
+            alert(`Save Failed: ${error.message}`);
+        }
     };
 
     useEffect(() => {
+        localStorage.setItem('ist_theme', isDarkMode);
         if (isDarkMode) {
             document.body.style.backgroundColor = '#18181b';
         } else {
@@ -139,9 +150,16 @@ export default function App() {
         }
     }, [isDarkMode]);
 
+    useEffect(() => {
+        localStorage.setItem('ist_tab', activeTab);
+    }, [activeTab]);
+
     // --- RSS Logic ---
     const fetchFeeds = async () => {
-        if (rssFeeds.length === 0) return;
+        if (rssFeeds.length === 0) {
+            setFeedItems([]);
+            return;
+        }
         setIsLoadingFeeds(true);
         let allItems = [];
         try {
@@ -299,7 +317,7 @@ export default function App() {
                 <div className="max-w-6xl mx-auto min-h-[90vh]">
                     <div className="flex justify-between items-center mb-4">
                         <div className="flex items-center gap-4">
-                            {user ? <div className={`text-[10px] px-2 py-1 rounded-full ${theme.isDark ? 'bg-zinc-800 text-green-400' : 'bg-green-100 text-green-800'} flex items-center gap-1`}><Cloud className="w-3 h-3" /> Cloud Synced</div> : <div className="text-[10px] text-gray-400 flex items-center gap-1"><CloudOff className="w-3 h-3" /> Offline</div>}
+                            {user ? <div className={`text-[10px] px-2 py-1 rounded-full ${theme.isDark ? 'bg-zinc-800 text-green-400' : 'bg-green-100 text-green-800'} flex items-center gap-1`} title={`User ID: ${user.uid}`}><Cloud className="w-3 h-3" /> Cloud Synced ({user.uid.slice(0, 4)}...)</div> : <div className="text-[10px] text-gray-400 flex items-center gap-1"><CloudOff className="w-3 h-3" /> Offline</div>}
                             <button onClick={() => { setTempShareId(shareId); setIsShareModalOpen(true); }} className="flex items-center gap-1 text-[10px] font-bold uppercase hover:underline">{shareId ? <><Users className="w-3 h-3 text-blue-500" /> Shared: {shareId}</> : <><Lock className="w-3 h-3" /> Private Board</>}</button>
                         </div>
                         {undoStack.length > 0 && <Button onClick={handleUndo} variant="secondary" className="h-6 text-[10px]"><Undo2 className="w-3 h-3 mr-1" /> Undo Delete</Button>}
@@ -357,7 +375,6 @@ export default function App() {
                                 onDeleteEvent={handleDeleteEvent}
                                 onUpdateEvent={handleUpdateEvent}
                                 onBulkDelete={handleBulkDelete}
-                                onBulkPriority={handleBulkPriority}
                                 onBulkPriority={handleBulkPriority}
                                 reminderIds={reminderIds}
                                 onToggleReminder={toggleReminder}
