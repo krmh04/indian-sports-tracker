@@ -4,7 +4,7 @@ import { onAuthStateChanged, signInAnonymously, signInWithCustomToken } from "fi
 import { doc, setDoc, onSnapshot } from "firebase/firestore";
 import {
     Home, Newspaper, Calendar as CalendarIcon, ArrowRightLeft, Award,
-    Cloud, CloudOff, Users, Lock, Sun, Moon, Undo2, X
+    Cloud, CloudOff, Users, Lock, Sun, Moon, Undo2, X, Trophy
 } from 'lucide-react';
 
 // Config & Data
@@ -40,9 +40,10 @@ export default function App() {
     const [shareId, setShareId] = useState('');
 
     // Data State (Syncing from Firestore)
-    const [entities, setEntities] = useState(INITIAL_ENTITIES);
-    const [events, setEvents] = useState(INITIAL_EVENTS);
-    const [rssFeeds, setRssFeeds] = useState(INITIAL_FEEDS);
+    const [entities, setEntities] = useState([]);
+    const [events, setEvents] = useState([]);
+    const [rssFeeds, setRssFeeds] = useState([]);
+    const [isLoadingData, setIsLoadingData] = useState(true);
 
     // Notifications
     const { reminderIds, toggleReminder } = useReminders(events);
@@ -105,17 +106,19 @@ export default function App() {
                 if (data.events) setEvents(data.events);
                 if (data.feeds) setRssFeeds(data.feeds);
             } else {
-                // Init if empty
                 if (!shareId) {
+                    // Initialize with Mock Data ONLY if it's a new user (no existing data)
                     setDoc(docRef, { entities: INITIAL_ENTITIES, events: INITIAL_EVENTS, feeds: INITIAL_FEEDS });
                 } else {
                     // Shared board empty state
                     setDoc(docRef, { entities: [], events: [], feeds: INITIAL_FEEDS });
                 }
             }
+            setIsLoadingData(false);
         }, (error) => {
             console.error("Data sync error:", error);
             alert(`Sync Error: ${error.message}`);
+            setIsLoadingData(false);
         });
 
         return () => unsubscribe();
@@ -298,121 +301,133 @@ export default function App() {
 
     return (
         <ThemeContext.Provider value={theme}>
-            {isShareModalOpen && (
-                <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
-                    <div className={`w-full max-w-sm p-6 ${theme.card} relative`}>
-                        <button onClick={() => setIsShareModalOpen(false)} className="absolute top-2 right-2"><X className="w-4 h-4" /></button>
-                        <h3 className="text-xl font-black uppercase mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Connect Board</h3>
-                        <p className={`text-sm mb-4 ${theme.subText}`}>Enter a Board Name to view/edit a shared tracker with friends.</p>
-                        <Input value={tempShareId} onChange={(e) => setTempShareId(e.target.value)} placeholder="e.g. My-League-2025" className="mb-4" />
-                        <div className="flex gap-2">
-                            <Button onClick={() => { setTempShareId(''); handleConnectBoard(); }} variant="secondary" className="flex-1">Go Private</Button>
-                            <Button onClick={handleConnectBoard} variant="primary" className="flex-1">Connect</Button>
-                        </div>
+            {isLoadingData ? (
+                <div className={`min-h-screen flex items-center justify-center font-mono ${theme.bg} ${theme.text}`}>
+                    <div className="flex flex-col items-center gap-4">
+                        <Trophy className="w-12 h-12 text-yellow-500 animate-bounce" />
+                        <p className="text-sm uppercase tracking-widest animate-pulse font-bold">Loading Sports Tracker...</p>
                     </div>
                 </div>
+            ) : (
+                <>
+                    {/* Share Modal & Main Content */}
+                    {isShareModalOpen && (
+                        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+                            <div className={`w-full max-w-sm p-6 ${theme.card} relative`}>
+                                <button onClick={() => setIsShareModalOpen(false)} className="absolute top-2 right-2"><X className="w-4 h-4" /></button>
+                                <h3 className="text-xl font-black uppercase mb-4 flex items-center gap-2"><Users className="w-5 h-5" /> Connect Board</h3>
+                                <p className={`text-sm mb-4 ${theme.subText}`}>Enter a Board Name to view/edit a shared tracker with friends.</p>
+                                <Input value={tempShareId} onChange={(e) => setTempShareId(e.target.value)} placeholder="e.g. My-League-2025" className="mb-4" />
+                                <div className="flex gap-2">
+                                    <Button onClick={() => { setTempShareId(''); handleConnectBoard(); }} variant="secondary" className="flex-1">Go Private</Button>
+                                    <Button onClick={handleConnectBoard} variant="primary" className="flex-1">Connect</Button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    <div className={`min-h-screen font-mono p-2 md:p-8 transition-colors duration-300 ${theme.bg} ${theme.text}`}>
+                        <div className="max-w-6xl mx-auto min-h-[90vh]">
+                            <div className="flex justify-between items-center mb-4">
+                                <div className="flex items-center gap-4">
+                                    {user ? <div className={`text-[10px] px-2 py-1 rounded-full ${theme.isDark ? 'bg-zinc-800 text-green-400' : 'bg-green-100 text-green-800'} flex items-center gap-1`} title={`User ID: ${user.uid}`}><Cloud className="w-3 h-3" /> Cloud Synced ({user.uid.slice(0, 4)}...)</div> : <div className="text-[10px] text-gray-400 flex items-center gap-1"><CloudOff className="w-3 h-3" /> Offline</div>}
+                                    <button onClick={() => { setTempShareId(shareId); setIsShareModalOpen(true); }} className="flex items-center gap-1 text-[10px] font-bold uppercase hover:underline">{shareId ? <><Users className="w-3 h-3 text-blue-500" /> Shared: {shareId}</> : <><Lock className="w-3 h-3" /> Private Board</>}</button>
+                                </div>
+                                {undoStack.length > 0 && <Button onClick={handleUndo} variant="secondary" className="h-6 text-[10px]"><Undo2 className="w-3 h-3 mr-1" /> Undo Delete</Button>}
+                            </div>
+
+                            <header className={`mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-4 ${theme.border} pb-4`}>
+                                <div>
+                                    <h1 className="text-4xl md:text-6xl font-black tracking-tighter uppercase leading-none">Indian Sports Tracker</h1>
+                                </div>
+                                <div className="flex flex-col items-end gap-2">
+                                    <div className="flex gap-2">
+                                        <Button onClick={() => setIsDarkMode(!isDarkMode)} variant="ghost" className="px-2 py-1">{isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</Button>
+                                    </div>
+                                    <div className="flex gap-2 flex-wrap md:flex-nowrap">
+                                        {['home', 'news', 'calendar', 'compare', 'database'].map(tab => (
+                                            <Button key={tab} onClick={() => { setActiveTab(tab); setSelectedEntityId(null); }} variant={activeTab === tab ? 'primary' : 'secondary'}>
+                                                {tab === 'home' && <Home className="w-4 h-4 mr-2" />}
+                                                {tab === 'news' && <Newspaper className="w-4 h-4 mr-2" />}
+                                                {tab === 'calendar' && <CalendarIcon className="w-4 h-4 mr-2" />}
+                                                {tab === 'compare' && <ArrowRightLeft className="w-4 h-4 mr-2" />}
+                                                {tab === 'database' && <Award className="w-4 h-4 mr-2" />}
+                                                {tab.charAt(0).toUpperCase() + tab.slice(1)}
+                                            </Button>
+                                        ))}
+                                    </div>
+                                </div>
+                            </header>
+
+                            <main>
+                                {activeTab === 'home' && (
+                                    <Dashboard
+                                        events={events}
+                                        entities={entities}
+                                        uniqueSports={uniqueSports}
+                                        onNavigateToDatabase={(id) => { setSelectedEntityId(id); setActiveTab('database'); }}
+                                    />
+                                )}
+
+                                {activeTab === 'news' && (
+                                    <News
+                                        rssFeeds={rssFeeds}
+                                        feedItems={feedItems}
+                                        fetchFeeds={fetchFeeds}
+                                        isLoadingFeeds={isLoadingFeeds}
+                                        onAddFeed={handleAddFeed}
+                                        onDeleteFeed={handleDeleteFeed}
+                                    />
+                                )}
+
+                                {activeTab === 'calendar' && (
+                                    <Calendar
+                                        events={events}
+                                        entities={entities}
+                                        uniqueSports={uniqueSports}
+                                        onDeleteEvent={handleDeleteEvent}
+                                        onUpdateEvent={handleUpdateEvent}
+                                        onBulkDelete={handleBulkDelete}
+                                        onBulkPriority={handleBulkPriority}
+                                        reminderIds={reminderIds}
+                                        onToggleReminder={toggleReminder}
+                                        onAddEvent={handleAddEvent}
+                                        onBulkAddEvents={handleBulkAddEvents}
+                                    />
+                                )}
+
+                                {activeTab === 'compare' && (
+                                    <Compare
+                                        entities={entities}
+                                        events={events}
+                                    />
+                                )}
+
+                                {activeTab === 'database' && (
+                                    selectedEntityId ? (
+                                        <Profile
+                                            entityId={selectedEntityId}
+                                            entities={entities}
+                                            events={events}
+                                            onBack={() => setSelectedEntityId(null)}
+                                        />
+                                    ) : (
+                                        <Database
+                                            entities={entities}
+                                            uniqueSports={uniqueSports}
+                                            onAddEntity={handleAddEntity}
+                                            onDeleteEntity={handleDeleteEntity}
+                                            onToggleFavorite={toggleFavorite}
+                                            onAddEvent={handleAddEvent}
+                                            onSelectEntity={setSelectedEntityId}
+                                        />
+                                    )
+                                )}
+                            </main>
+                        </div>
+                    </div>
+                </>
             )}
-
-            <div className={`min-h-screen font-mono p-2 md:p-8 transition-colors duration-300 ${theme.bg} ${theme.text}`}>
-                <div className="max-w-6xl mx-auto min-h-[90vh]">
-                    <div className="flex justify-between items-center mb-4">
-                        <div className="flex items-center gap-4">
-                            {user ? <div className={`text-[10px] px-2 py-1 rounded-full ${theme.isDark ? 'bg-zinc-800 text-green-400' : 'bg-green-100 text-green-800'} flex items-center gap-1`} title={`User ID: ${user.uid}`}><Cloud className="w-3 h-3" /> Cloud Synced ({user.uid.slice(0, 4)}...)</div> : <div className="text-[10px] text-gray-400 flex items-center gap-1"><CloudOff className="w-3 h-3" /> Offline</div>}
-                            <button onClick={() => { setTempShareId(shareId); setIsShareModalOpen(true); }} className="flex items-center gap-1 text-[10px] font-bold uppercase hover:underline">{shareId ? <><Users className="w-3 h-3 text-blue-500" /> Shared: {shareId}</> : <><Lock className="w-3 h-3" /> Private Board</>}</button>
-                        </div>
-                        {undoStack.length > 0 && <Button onClick={handleUndo} variant="secondary" className="h-6 text-[10px]"><Undo2 className="w-3 h-3 mr-1" /> Undo Delete</Button>}
-                    </div>
-
-                    <header className={`mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4 border-b-4 ${theme.border} pb-4`}>
-                        <div>
-                            <h1 className="text-4xl md:text-6xl font-black tracking-tighter uppercase leading-none">Indian Sports Tracker</h1>
-                        </div>
-                        <div className="flex flex-col items-end gap-2">
-                            <div className="flex gap-2">
-                                <Button onClick={() => setIsDarkMode(!isDarkMode)} variant="ghost" className="px-2 py-1">{isDarkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}</Button>
-                            </div>
-                            <div className="flex gap-2 flex-wrap md:flex-nowrap">
-                                {['home', 'news', 'calendar', 'compare', 'database'].map(tab => (
-                                    <Button key={tab} onClick={() => { setActiveTab(tab); setSelectedEntityId(null); }} variant={activeTab === tab ? 'primary' : 'secondary'}>
-                                        {tab === 'home' && <Home className="w-4 h-4 mr-2" />}
-                                        {tab === 'news' && <Newspaper className="w-4 h-4 mr-2" />}
-                                        {tab === 'calendar' && <CalendarIcon className="w-4 h-4 mr-2" />}
-                                        {tab === 'compare' && <ArrowRightLeft className="w-4 h-4 mr-2" />}
-                                        {tab === 'database' && <Award className="w-4 h-4 mr-2" />}
-                                        {tab.charAt(0).toUpperCase() + tab.slice(1)}
-                                    </Button>
-                                ))}
-                            </div>
-                        </div>
-                    </header>
-
-                    <main>
-                        {activeTab === 'home' && (
-                            <Dashboard
-                                events={events}
-                                entities={entities}
-                                uniqueSports={uniqueSports}
-                                onNavigateToDatabase={(id) => { setSelectedEntityId(id); setActiveTab('database'); }}
-                            />
-                        )}
-
-                        {activeTab === 'news' && (
-                            <News
-                                rssFeeds={rssFeeds}
-                                feedItems={feedItems}
-                                fetchFeeds={fetchFeeds}
-                                isLoadingFeeds={isLoadingFeeds}
-                                onAddFeed={handleAddFeed}
-                                onDeleteFeed={handleDeleteFeed}
-                            />
-                        )}
-
-                        {activeTab === 'calendar' && (
-                            <Calendar
-                                events={events}
-                                entities={entities}
-                                uniqueSports={uniqueSports}
-                                onDeleteEvent={handleDeleteEvent}
-                                onUpdateEvent={handleUpdateEvent}
-                                onBulkDelete={handleBulkDelete}
-                                onBulkPriority={handleBulkPriority}
-                                reminderIds={reminderIds}
-                                onToggleReminder={toggleReminder}
-                                onAddEvent={handleAddEvent}
-                                onBulkAddEvents={handleBulkAddEvents}
-                            />
-                        )}
-
-                        {activeTab === 'compare' && (
-                            <Compare
-                                entities={entities}
-                                events={events}
-                            />
-                        )}
-
-                        {activeTab === 'database' && (
-                            selectedEntityId ? (
-                                <Profile
-                                    entityId={selectedEntityId}
-                                    entities={entities}
-                                    events={events}
-                                    onBack={() => setSelectedEntityId(null)}
-                                />
-                            ) : (
-                                <Database
-                                    entities={entities}
-                                    uniqueSports={uniqueSports}
-                                    onAddEntity={handleAddEntity}
-                                    onDeleteEntity={handleDeleteEntity}
-                                    onToggleFavorite={toggleFavorite}
-                                    onAddEvent={handleAddEvent}
-                                    onSelectEntity={setSelectedEntityId}
-                                />
-                            )
-                        )}
-                    </main>
-                </div>
-            </div>
         </ThemeContext.Provider>
     );
 }
